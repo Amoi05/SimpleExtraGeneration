@@ -1,0 +1,48 @@
+name: Sync dist to main
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-main
+  cancel-in-progress: true
+
+jobs:
+  build-and-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Prepare publish files
+        run: |
+          mkdir -p /tmp/publish/dist
+          cp readme.md /tmp/publish/readme.md
+          cp manifest.json /tmp/publish/manifest.json
+          cp -r dist/. /tmp/publish/dist/
+          ls -R /tmp/publish
+
+      - name: Push to main
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: /tmp/publish
+          publish_branch: main
+          force_orphan: true
+          commit_message: 'chore: sync dist from dev ${{ github.sha }}'
