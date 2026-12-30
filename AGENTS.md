@@ -28,6 +28,8 @@ docs/
 其他可查：
 `D:\TauriTavern\docs`：tt官方接口文档
 
+连了mcp的时候可以MCP实测
+
 ## 工程红线
 - 不写裸全局（`extension_settings`、`eventSource` 等），统一走 `ctx()`
 - 插件内部错误只记日志，不冒泡
@@ -71,7 +73,9 @@ root.addEventListener('click', (e) => {
   - **`alpha`**(测试用分支)
   - **`dev`**（完整源码）
 - 版本更新流程：`dev` 上修改 → 本地 `npm run build` 验证 → 改mainfest.version版本号 → commit + push 到 `dev`。
-- 推 `dev` 后，GitHub Actions会自动 build 并同步到 `alpha`，耗时约90s。
+  - 推 `dev` 后，GitHub Actions会自动 build 并同步到 `alpha`，耗时约90s。
+- 发布正式版：用户手动GitHub点sync dist to main
+- readme和agents.md由用户维护，有更新顺带推送即可
 ---
 
 # tt-agent-bridge MCP调试
