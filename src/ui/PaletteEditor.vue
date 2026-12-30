@@ -78,6 +78,18 @@
                 :aria-label="`${row.label}透明度`"
                 @input="onAlphaInput(row.key, $event)"
             />
+            <label class="seg-mini-check seg-color-follow" :title="`${row.label}跟随酒馆`">
+                <span class="seg-switch">
+                    <input
+                        type="checkbox"
+                        :checked="followingColor[row.key]"
+                        :aria-label="`${row.label}跟随酒馆`"
+                        @change="onFollowColorChange(row.key, $event)"
+                    />
+                    <span class="seg-switch-track"><span class="seg-switch-knob"></span></span>
+                </span>
+                <span>跟随酒馆</span>
+            </label>
         </div>
     </div>
 </template>
@@ -87,6 +99,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
     createPalette,
+    FOLLOW_APPEARANCE_COLORS,
     type AppearanceColors,
     type AppearanceSettings,
     type ColorPalette,
@@ -107,10 +120,23 @@ const emit = defineEmits<{
 const palettes = computed(() => props.paletteState.palettes);
 const activeId = computed(() => props.paletteState.activeId);
 
-/** 当前是否处于「跟随主题」（四色都为空，没选配色组）。 */
+const followingColor = computed<Record<ColorKey, boolean>>(() => {
+    const app = props.appearance;
+    return {
+        fabText: app.fabText === FOLLOW_APPEARANCE_COLORS.fabText,
+        fabFrom: app.fabFrom === FOLLOW_APPEARANCE_COLORS.fabFrom,
+        fabTo: app.fabTo === FOLLOW_APPEARANCE_COLORS.fabTo,
+        fabGlowColor: app.fabGlowColor === FOLLOW_APPEARANCE_COLORS.fabGlowColor,
+    };
+});
+
+/** 是否整套都在跟随酒馆（阴影色空串旧态也算跟随，用于顶部主题方块高亮）。 */
 const followingTheme = computed(() => {
     const app = props.appearance;
-    return !app.fabText && !app.fabFrom && !app.fabTo && !app.fabGlowColor;
+    return (followingColor.value.fabText || app.fabText === '')
+        && (followingColor.value.fabFrom || app.fabFrom === '')
+        && (followingColor.value.fabTo || app.fabTo === '')
+        && (followingColor.value.fabGlowColor || app.fabGlowColor === '');
 });
 
 /** 设置页四个选色：文字、球起色、球终色、阴影色。 */
@@ -186,15 +212,25 @@ function readThemeColors(): AppearanceColors {
     };
 }
 
-/** 把外观设置 / 选中配色同步进编辑区。 */
+const colorKeys: ColorKey[] = ['fabText', 'fabFrom', 'fabTo', 'fabGlowColor'];
+/** 阴影色没选过（空串）时草稿显示为全透明，对应实际不发光。 */
+const GLOW_NONE = 'rgba(0, 0, 0, 0)';
+
+/** 把外观设置 / 选中配色同步进编辑区（每个颜色独立判断是否跟随）。 */
 function syncDraft(): void {
     const app = props.appearance;
     const active = palettes.value.find((p) => p.id === activeId.value);
     const theme = readThemeColors();
-    paletteDraft.fabText = app.fabText || active?.fabText || theme.fabText;
-    paletteDraft.fabFrom = app.fabFrom || active?.fabFrom || theme.fabFrom;
-    paletteDraft.fabTo = app.fabTo || active?.fabTo || theme.fabTo;
-    paletteDraft.fabGlowColor = app.fabGlowColor || active?.fabGlowColor || theme.fabGlowColor;
+    for (const key of colorKeys) {
+        const value = app[key] || active?.[key] || '';
+        if (value === FOLLOW_APPEARANCE_COLORS[key]) {
+            paletteDraft[key] = theme[key];
+        } else if (value) {
+            paletteDraft[key] = value;
+        } else {
+            paletteDraft[key] = key === 'fabGlowColor' ? GLOW_NONE : theme[key];
+        }
+    }
 }
 
 watch(
@@ -219,20 +255,11 @@ watch(
     () => writeBackActive(),
 );
 
-/** 草稿 → 生效配色（写进 appearance）。 */
-function applyToAppearance(): void {
-    const app = props.appearance;
-    app.fabText = paletteDraft.fabText;
-    app.fabFrom = paletteDraft.fabFrom;
-    app.fabTo = paletteDraft.fabTo;
-    app.fabGlowColor = paletteDraft.fabGlowColor;
-}
-
 function emitPalettes(next: ColorPalette[], nextActive: string): void {
     emit('palettes-change', { palettes: next, activeId: nextActive });
 }
 
-/** 把草稿写回当前选中的配色组（在配色组里改色 / 改图标 = 直接存）。 */
+/** 把当前生效的四色写回当前选中的配色组（在配色组里改色 / 改图标 / 切跟随 = 直接存）。 */
 function writeBackActive(): void {
     const id = activeId.value;
     if (!id) {
@@ -242,11 +269,11 @@ function writeBackActive(): void {
     const next = palettes.value.map((p) => (p.id === id
         ? {
             ...p,
-            fabText: paletteDraft.fabText,
-            fabFrom: paletteDraft.fabFrom,
-            fabTo: paletteDraft.fabTo,
-            fabIcon: app.fabIcon,
+            fabText: app.fabText,
+            fabFrom: app.fabFrom,
+            fabTo: app.fabTo,
             fabGlowColor: app.fabGlowColor,
+            fabIcon: app.fabIcon,
             fabAnim: app.fabAnim,
             fabHideFloor: app.fabHideFloor,
         }
@@ -254,9 +281,10 @@ function writeBackActive(): void {
     emitPalettes(next, id);
 }
 
-/** 改色 / 改透明度后的统一落点：跟随主题时只改生效值不落组，在组里就写回该组。 */
-function commitDraft(): void {
-    applyToAppearance();
+/** 单个颜色改动落盘：写生效值（自动脱离跟随）并同步当前配色组。 */
+function commitColor(key: ColorKey, value: string): void {
+    paletteDraft[key] = value;
+    props.appearance[key] = value;
     writeBackActive();
     emit('change');
 }
@@ -267,38 +295,30 @@ function onColorInput(key: ColorKey, e: Event): void {
         return;
     }
     const next = raw.trim().startsWith('#') ? toRgba(raw, alphaOf(paletteDraft[key])) : raw.trim();
-    paletteDraft[key] = next;
-    commitDraft();
+    commitColor(key, next);
 }
 
 function onAlphaInput(key: ColorKey, e: Event): void {
     const alpha = Number((e.target as HTMLInputElement).value);
-    paletteDraft[key] = toRgba(paletteDraft[key], Number.isFinite(alpha) ? alpha : 100);
-    commitDraft();
-}
-
-/** 当前是否处于「跟随主题」（四色都为空，没选配色组）。 */
-function isFollowingTheme(): boolean {
-    const app = props.appearance;
-    return !app.fabText && !app.fabFrom && !app.fabTo && !app.fabGlowColor;
+    commitColor(key, toRgba(paletteDraft[key], Number.isFinite(alpha) ? alpha : 100));
 }
 
 /**
  * 酒馆换主题时把跟随态的颜色重新读一遍。
  *
- * 只有还在「跟随主题」才更新：一旦手动改过色就变成自定义，不该被主题覆盖。
+ * 每个颜色独立判断：还在「跟随酒馆」才更新，自定义过的颜色不被主题覆盖。
  * 酒馆换主题改的是 CSS 变量，没有专门事件，靠 MutationObserver 盯 html/body 的 style 与 class。
  */
 let themeObserver: MutationObserver | null = null;
 
 function refreshThemeColors(): void {
-    if (!isFollowingTheme()) {
-        return;
-    }
+    const app = props.appearance;
     const theme = readThemeColors();
-    paletteDraft.fabText = theme.fabText;
-    paletteDraft.fabFrom = theme.fabFrom;
-    paletteDraft.fabTo = theme.fabTo;
+    for (const key of colorKeys) {
+        if (app[key] === FOLLOW_APPEARANCE_COLORS[key]) {
+            paletteDraft[key] = theme[key];
+        }
+    }
 }
 
 onMounted(() => {
@@ -339,14 +359,14 @@ function togglePicker(idx: number): void {
     input.click();
 }
 
-/** 切换到「跟随主题」：清空球三色，让它们回到主题兜底值。 */
+/** 切换到「跟随酒馆」：四色直接引用 smart 主题变量，换主题也跟着变。 */
 function useTheme(): void {
     const app = props.appearance;
     const theme = readThemeColors();
-    app.fabText = '';
-    app.fabFrom = '';
-    app.fabTo = '';
-    app.fabGlowColor = '';
+    app.fabText = FOLLOW_APPEARANCE_COLORS.fabText;
+    app.fabFrom = FOLLOW_APPEARANCE_COLORS.fabFrom;
+    app.fabTo = FOLLOW_APPEARANCE_COLORS.fabTo;
+    app.fabGlowColor = FOLLOW_APPEARANCE_COLORS.fabGlowColor;
     paletteDraft.fabText = theme.fabText;
     paletteDraft.fabFrom = theme.fabFrom;
     paletteDraft.fabTo = theme.fabTo;
@@ -355,17 +375,44 @@ function useTheme(): void {
     emit('change');
 }
 
-/** 选中一个配色组：把它的球四色 + 图标 + 动画 + 楼层数显隐铺进生效值与编辑区。 */
+/** 单个颜色勾 / 取消跟随酒馆：勾上直接用对应 smart 变量，取消就把当前主题色落成自定义色。 */
+function onFollowColorChange(key: ColorKey, e: Event): void {
+    const checked = (e.target as HTMLInputElement).checked;
+    if (checked) {
+        props.appearance[key] = FOLLOW_APPEARANCE_COLORS[key];
+        paletteDraft[key] = readThemeColors()[key];
+    } else {
+        const next = paletteDraft[key] || readThemeColors()[key];
+        paletteDraft[key] = next;
+        props.appearance[key] = next;
+    }
+    writeBackActive();
+    emit('change');
+}
+
+/** 选中一个配色组：把它的球四色（逐色判断是否跟随）+ 图标 + 动画 + 楼层数显隐铺进生效值与编辑区。 */
 function usePalette(pal: ColorPalette): void {
     const app = props.appearance;
-    paletteDraft.fabText = pal.fabText;
-    paletteDraft.fabFrom = pal.fabFrom;
-    paletteDraft.fabTo = pal.fabTo;
-    paletteDraft.fabGlowColor = pal.fabGlowColor;
+    const theme = readThemeColors();
+    for (const key of colorKeys) {
+        const value = pal[key];
+        if (value === FOLLOW_APPEARANCE_COLORS[key]) {
+            app[key] = value;
+            paletteDraft[key] = theme[key];
+        } else if (value) {
+            app[key] = value;
+            paletteDraft[key] = value;
+        } else if (key === 'fabGlowColor') {
+            app[key] = '';
+            paletteDraft[key] = GLOW_NONE;
+        } else {
+            app[key] = FOLLOW_APPEARANCE_COLORS[key];
+            paletteDraft[key] = theme[key];
+        }
+    }
     app.fabIcon = pal.fabIcon;
     app.fabAnim = pal.fabAnim;
     app.fabHideFloor = pal.fabHideFloor;
-    applyToAppearance();
     emitPalettes(palettes.value, pal.id);
     emit('change');
 }
@@ -375,19 +422,18 @@ function swatchStyle(pal: ColorPalette): Record<string, string> {
     return { background: `linear-gradient(135deg, ${pal.fabFrom} 0%, ${pal.fabTo} 100%)` };
 }
 
-/** 把当前外观（除尺寸、楼层数偏移外的全部）存成一组新配色。 */
+/** 把当前外观（除尺寸、楼层数偏移外的全部）存成一组新配色；跟随中的颜色保留跟随。 */
 function saveAsNew(): void {
     const app = props.appearance;
     const created = createPalette({
-        fabText: paletteDraft.fabText,
-        fabFrom: paletteDraft.fabFrom,
-        fabTo: paletteDraft.fabTo,
-        fabGlowColor: paletteDraft.fabGlowColor,
+        fabText: app.fabText || paletteDraft.fabText,
+        fabFrom: app.fabFrom || paletteDraft.fabFrom,
+        fabTo: app.fabTo || paletteDraft.fabTo,
+        fabGlowColor: app.fabGlowColor || paletteDraft.fabGlowColor,
         fabIcon: app.fabIcon,
         fabAnim: app.fabAnim,
         fabHideFloor: app.fabHideFloor,
     });
-    applyToAppearance();
     emitPalettes([...palettes.value, created], created.id);
     emit('change');
 }
@@ -406,10 +452,10 @@ function removePalette(id: string): void {
     }
     const app = props.appearance;
     const theme = readThemeColors();
-    app.fabText = '';
-    app.fabFrom = '';
-    app.fabTo = '';
-    app.fabGlowColor = '';
+    app.fabText = FOLLOW_APPEARANCE_COLORS.fabText;
+    app.fabFrom = FOLLOW_APPEARANCE_COLORS.fabFrom;
+    app.fabTo = FOLLOW_APPEARANCE_COLORS.fabTo;
+    app.fabGlowColor = FOLLOW_APPEARANCE_COLORS.fabGlowColor;
     paletteDraft.fabText = theme.fabText;
     paletteDraft.fabFrom = theme.fabFrom;
     paletteDraft.fabTo = theme.fabTo;

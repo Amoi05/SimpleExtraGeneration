@@ -77,8 +77,8 @@ export function mountWandMenu(): void {
         item.setAttribute('tabindex', '0');
         item.title = '显示 / 隐藏悬浮球';
         item.innerHTML =
-            '<div class="fa-fw fa-solid fa-font extensionsMenuExtensionButton"></div>' +
-            '<span>额外生成</span>';
+            '<div class="fa-fw fa-solid fa-eye extensionsMenuExtensionButton"></div>' +
+            '<span>SEG悬浮球</span>';
         item.addEventListener('click', () => {
             const next = !isFabVisible();
             setFabVisible(next);

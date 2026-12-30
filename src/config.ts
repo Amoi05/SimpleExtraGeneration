@@ -139,6 +139,14 @@ export interface AppearanceColors {
     fabGlowColor: string;
 }
 
+/** 「跟随酒馆」时四色直接引用的主题变量（换主题实时生效）。 */
+export const FOLLOW_APPEARANCE_COLORS: AppearanceColors = {
+    fabText: 'var(--SmartThemeBodyColor)',
+    fabFrom: 'var(--SmartThemeQuoteColor)',
+    fabTo: 'var(--SmartThemeEmColor)',
+    fabGlowColor: 'var(--SmartThemeQuoteColor)',
+};
+
 /** 自定义图形来源：贴 SVG 源码，或外链图片（原图显示）。 */
 export type CustomGraphicSource =
     | { kind: 'svg'; svg: string }
@@ -197,12 +205,12 @@ export const DEFAULT_FAB_SIZE = 44;
 export const FAB_SIZE_MIN = 28;
 export const FAB_SIZE_MAX = 72;
 
-/** 外观默认值：球三色跟随主题。 */
+/** 外观默认值：球三色跟随酒馆主题，阴影色默认空串（不发光）。 */
 export function defaultAppearance(): AppearanceSettings {
     return {
-        fabText: '',
-        fabFrom: '',
-        fabTo: '',
+        fabText: FOLLOW_APPEARANCE_COLORS.fabText,
+        fabFrom: FOLLOW_APPEARANCE_COLORS.fabFrom,
+        fabTo: FOLLOW_APPEARANCE_COLORS.fabTo,
         fabIcon: 'geometry',
         fabGlowColor: '',
         fabAnim: 'spin',
@@ -266,17 +274,22 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
     return Math.min(max, Math.max(min, n));
 }
 
-/** 球四色容错：每个色值非空字符串才保留，否则空串（＝跟随主题）。 */
+/** 球四色容错：每个色值独立；空串旧态对前三色迁成跟随酒馆的 smart 变量，阴影色空串仍表示不发光。 */
 function normalizeFabColors(value: unknown): AppearanceColors {
     if (!value || typeof value !== 'object') {
-        return { fabText: '', fabFrom: '', fabTo: '', fabGlowColor: '' };
+        return {
+            fabText: FOLLOW_APPEARANCE_COLORS.fabText,
+            fabFrom: FOLLOW_APPEARANCE_COLORS.fabFrom,
+            fabTo: FOLLOW_APPEARANCE_COLORS.fabTo,
+            fabGlowColor: '',
+        };
     }
     const raw = value as Partial<AppearanceColors>;
     const pick = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
     return {
-        fabText: pick(raw.fabText),
-        fabFrom: pick(raw.fabFrom),
-        fabTo: pick(raw.fabTo),
+        fabText: pick(raw.fabText) || FOLLOW_APPEARANCE_COLORS.fabText,
+        fabFrom: pick(raw.fabFrom) || FOLLOW_APPEARANCE_COLORS.fabFrom,
+        fabTo: pick(raw.fabTo) || FOLLOW_APPEARANCE_COLORS.fabTo,
         fabGlowColor: pick(raw.fabGlowColor),
     };
 }

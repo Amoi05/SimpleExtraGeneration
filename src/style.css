@@ -406,6 +406,7 @@
     flex: 1 1 auto; min-width: 40px; height: 22px; margin: 0; padding: 0;
     accent-color: var(--SmartThemeQuoteColor); cursor: pointer;
 }
+.seg-color-follow { flex: 0 0 auto; gap: 4px; font-size: 0.9em; }
 
 /* ── 2.7 一行式设置：标签 ？ [控件] [控件] ── */
 .seg-line { display: flex; align-items: center; gap: var(--seg-gap-sm); min-height: var(--seg-control-h); padding: 0; }

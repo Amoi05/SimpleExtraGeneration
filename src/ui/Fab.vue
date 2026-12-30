@@ -7,6 +7,8 @@
         :aria-expanded="expanded"
         :style="rootStyle"
         @pointerdown="onDown"
+        @touchstart.stop="stopPropagation"
+        @mousedown.stop="stopPropagation"
         @click="onClick"
     >
         <span
@@ -441,6 +443,11 @@ function writeDragFrame(): void {
     pos = clamped;
     reportPosition();
     scheduleSave();
+}
+
+// 酒馆「点空白处合上抽屉」挂在 html 的 touchstart / mousedown 上；手机拖球时 touchstart 会冒泡过去把抽屉关掉，这里截住。
+function stopPropagation(e: Event): void {
+    e.stopPropagation();
 }
 
 function onDown(e: PointerEvent): void {
