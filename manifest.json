@@ -1,0 +1,12 @@
+{
+    "display_name": "额外生成 @AMOI",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "dist/index.js",
+    "css": "dist/style.css",
+    "author": "AMOI",
+    "version": "0.20.0-alpha.3482829",
+    "homePage": "",
+    "auto_update": false
+}
