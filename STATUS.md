@@ -4,6 +4,18 @@ TauriTavern 专属的「额外 API 调用」框架，借用了 agent 相关 API�
 
 **目标**：用户只维护酒馆**原生**的预设 / API / 世界书 / 正则；插件只做「选配置 → 把预制回复当最新 user 消息交给宿主 → 现算提示词 → 发送 → 搬结果」。改了原生配置不用回来同步插件。
 
+### 外观页分组 + 自定义动画 CSS + 阴影参数
+
+- **外观页排版**：拆成「尺寸 / 配色 / 图标」三个带标题的区块（`seg-page-title`）；图标区从 `PaletteEditor` 的 `#mid` 插槽挪回设置页，`PaletteEditor` 只管配色组条与选色。
+- **阴影参数**：阴影色外发光改为可调 `drop-shadow(x y blur 阴影色)`，三参存进 `AppearanceColors` 同级的 `FabGlowShadow`（随配色组保存 / 切换，默认 0/0/10）；黑色投影保持固定。`Fab.vue` 用 `--seg-fab-glow-x/y/blur` 下发，呼吸光 keyframes 同步读这三参。
+- **自定义动画 CSS**：动画第 6 个选项 `custom`，`CustomGraphic.fabAnimCss` 存整段 CSS；`Fab.vue` 生成时把 `@keyframes` 提到顶层、其余声明套到 `.seg-fab-anim-custom .seg-fab-symbol`，经 `document.head` 上的动态 `<style>` 生效（只在生成中 / 播放预览时跑）。
+
+### 外观重构：图标统一为自定义图形，楼层/位移/动画各归图标
+
+- **图标统一**：`CustomGraphic` 成为唯一图标类型，自带 `fabAnim / fabHideFloor / fabFloorX / fabFloorY`；原「几何体 / 毛线球」硬编码预设改成内置默认图形（🎲六面骰 / 🧶毛线球，SVG 源码），首次或列表为空时自动种入，可当普通图形删除 / 编辑。`Fab.vue` 移除两段预设 SVG，统一走 `customGraphics` 解析；渐变坐标随图形实际外接框计算。
+- **配色组瘦身**：`ColorPalette` 只存四色 + `fabIcon`（指向图标），动画 / 楼层显隐位移不再随配色组走；顶层 `AppearanceSettings` 只留四色 + `fabIcon` + `fabSize`。
+- **设置页**：图标行遍历全部图形；每个图标的折叠块内改自己的名字 / 类型 / 源码与楼层显隐、位移、动画。删除配色组加 `window.confirm` 二次确认。
+
 ### 外观「跟随酒馆」勾选项 + 悬浮球不误关抽屉 + 魔棒文案
 
 - **外观**：`PaletteEditor` 四色选行（文字 / 球起色 / 球终色 / 阴影色）每行尾各有一个「跟随酒馆」开关，逐色独立：勾选时该色直接存对应 `var(--SmartTheme*)`，换主题实时生效；取消时把当前主题色落成自定义色。旧数据空串对前三色自动迁成跟随，阴影色空串仍表示不发光。

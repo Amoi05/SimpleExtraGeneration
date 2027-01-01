@@ -87,11 +87,13 @@
     position: relative; display: flex; align-items: center; justify-content: center;
     width: 88%; height: 88%;
     pointer-events: auto;
-    /* 投影 + 阴影（外发光）：--seg-fab-glow-color 带 alpha，空/透明＝不发光 */
+    /* 投影 + 阴影（外发光）：位置/模糊读 --seg-fab-glow-x/y/blur，颜色带 alpha，空/透明＝不发光 */
     filter:
         drop-shadow(0 2px 5px rgba(0, 0, 0, 0.28))
-        drop-shadow(0 0 4px var(--seg-fab-glow-color, transparent))
-        drop-shadow(0 0 12px var(--seg-fab-glow-color, transparent));
+        drop-shadow(
+            var(--seg-fab-glow-x, 0px) var(--seg-fab-glow-y, 0px) var(--seg-fab-glow-blur, 10px)
+            var(--seg-fab-glow-color, transparent)
+        );
 }
 .seg-fab-icon { display: block; width: 100%; height: 100%; overflow: visible; }
 /* 自定义外链图片：占满球内框，原图直显 */
@@ -126,8 +128,18 @@
     50% { transform: scale(1.12); }
 }
 @keyframes seg-fab-breath {
-    0%, 100% { filter: drop-shadow(0 0 2px var(--seg-fab-glow-color, transparent)); }
-    50% { filter: drop-shadow(0 0 9px var(--seg-fab-glow-color, transparent)); }
+    0%, 100% {
+        filter: drop-shadow(
+            var(--seg-fab-glow-x, 0px) var(--seg-fab-glow-y, 0px) calc(var(--seg-fab-glow-blur, 10px) * 0.5)
+            var(--seg-fab-glow-color, transparent)
+        );
+    }
+    50% {
+        filter: drop-shadow(
+            var(--seg-fab-glow-x, 0px) var(--seg-fab-glow-y, 0px) var(--seg-fab-glow-blur, 10px)
+            var(--seg-fab-glow-color, transparent)
+        );
+    }
 }
 
 /* 楼层数字：盖在图标上的浮层，字号跟随球尺寸缩放，颜色取球文字色（缺省回落主题主文本色） */

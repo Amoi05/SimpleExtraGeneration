@@ -16,70 +16,30 @@
             :class="{ 'seg-fab-expanded': expanded, 'seg-fab-busy': busy || previewBusy, [`seg-fab-anim-${anim}`]: busy || previewBusy }"
             aria-hidden="true"
         >
-            <!-- 几何体 / 毛线球，两个图标共用同一块渐变 -->
+            <!-- SVG 图标：形状走同一块渐变；外发光 / 旋转动画照旧 -->
             <svg
-                v-if="resolved.kind === 'preset' || resolved.kind === 'svg'"
+                v-if="resolved.kind === 'svg'"
                 class="seg-fab-icon"
-                :viewBox="resolved.kind === 'svg' ? resolved.viewBox : '0 0 604 690'"
+                :viewBox="resolved.viewBox"
                 preserveAspectRatio="xMidYMid meet"
             >
                 <defs>
-                    <!-- userSpaceOnUse：渐变坐标直接覆盖整个 604×690，所有面共用同一段渐变 -->
                     <linearGradient
-                        id="seg-fab-geo-grad"
+                        id="seg-fab-grad"
                         gradientUnits="userSpaceOnUse"
-                        x1="0"
-                        y1="0"
-                        x2="604"
-                        y2="690"
+                        :x1="grad.x1"
+                        :y1="grad.y1"
+                        :x2="grad.x2"
+                        :y2="grad.y2"
                     >
                         <stop offset="0" style="stop-color: var(--seg-fab-grad-from)" />
                         <stop offset="1" style="stop-color: var(--seg-fab-grad-to)" />
                     </linearGradient>
                 </defs>
                 <g
-                    v-if="resolved.kind === 'preset' && resolved.preset === 'yarn'"
-                    class="seg-fab-symbol"
-                    fill="url(#seg-fab-geo-grad)"
-                >
-                    <!-- 毛线球 -->
-                    <path d="M 388 77 Q 386 74 367.5 68 Q 349 62 329.5 74.5 Q 310 87 287 114.5 Q 264 142 252.5 161 Q 241 180 228.5 211.5 Q 216 243 217.5 285.5 Q 219 328 209.5 317.5 Q 200 307 198 286 Q 196 265 202.5 240.5 Q 209 216 223 180 Q 237 144 245 133.5 Q 253 123 273.5 103.5 Q 294 84 296 75 Q 298 66 294 63.5 Q 290 61 263.5 70.5 Q 237 80 231 84.5 Q 225 89 213 105 Q 201 121 196 130.5 Q 191 140 174 191.5 Q 157 243 156 271 Q 155 299 150.5 292 Q 146 285 147 250.5 Q 148 216 154 202 Q 160 188 163 173.5 Q 166 159 177 141 Q 188 123 199 113 Q 210 103 214 92 Q 218 81 213.5 79 Q 209 77 195 81 Q 181 85 162 99.5 Q 143 114 133.5 130.5 Q 124 147 123 156.5 Q 122 166 112.5 195.5 Q 103 225 103 257.5 Q 103 290 111.5 306.5 Q 120 323 125 326.5 Q 130 330 135.5 330.5 Q 141 331 146 328.5 Q 151 326 154.5 321 Q 158 316 165.5 330.5 Q 173 345 182.5 351 Q 192 357 202.5 355 Q 213 353 217.5 343.5 Q 222 334 231 351 Q 240 368 244.5 372.5 Q 249 377 255 379.5 Q 261 382 270 379.5 Q 279 377 282.5 367.5 Q 286 358 278 346.5 Q 270 335 264 321 Q 258 307 258 279.5 Q 258 252 262.5 238.5 Q 267 225 287.5 190 Q 308 155 323.5 137 Q 339 119 363.5 103 Q 388 87 389 83.5 Q 390 80 388 77 Z" />
-                    <path d="M 398.5 106.5 Q 393 113 395 123 Q 397 133 403.5 136.5 Q 410 140 422.5 140 Q 435 140 450.5 145 Q 466 150 473 144 Q 480 138 472 126 Q 464 114 448 106 Q 432 98 418 99 Q 404 100 398.5 106.5 Z" />
-                    <path d="M 339.5 154.5 Q 323 163 319.5 168 Q 316 173 315.5 178.5 Q 315 184 317.5 189 Q 320 194 325 197.5 Q 330 201 315.5 208.5 Q 301 216 295 225.5 Q 289 235 291 245.5 Q 293 256 302.5 260.5 Q 312 265 296 273.5 Q 280 282 274 287.5 Q 268 293 266 301.5 Q 264 310 266.5 316 Q 269 322 276 325.5 Q 283 329 287 328.5 Q 291 328 301 320.5 Q 311 313 325 307 Q 339 301 367 301 Q 395 301 408 305.5 Q 421 310 456 330.5 Q 491 351 509.5 367 Q 528 383 543 406.5 Q 558 430 564.5 430.5 Q 571 431 577.5 412 Q 584 393 583 389.5 Q 582 386 570.5 369.5 Q 559 353 531.5 330 Q 504 307 485 295.5 Q 466 284 434.5 271.5 Q 403 259 360.5 260.5 Q 318 262 327.5 253 Q 337 244 349 241.5 Q 361 239 371 239 Q 381 239 405.5 245.5 Q 430 252 466 266 Q 502 280 512.5 288 Q 523 296 542 316 Q 561 336 570.5 338.5 Q 580 341 582.5 337 Q 585 333 575 305.5 Q 565 278 545 261 Q 525 244 515.5 239 Q 506 234 453 216.5 Q 400 199 373.5 198.5 Q 347 198 354 193.5 Q 361 189 395.5 190 Q 430 191 444 197 Q 458 203 472.5 206 Q 487 209 505 220 Q 523 231 533 242 Q 543 253 554 257 Q 565 261 567 256.5 Q 569 252 565.5 239 Q 562 226 547 206 Q 532 186 515.5 176.5 Q 499 167 489.5 166 Q 480 165 450.5 155.5 Q 421 146 388.5 146 Q 356 146 339.5 154.5 Z" />
-                    <path d="M 101 173 Q 95 166 83 174 Q 71 182 63 198 Q 55 214 56 228 Q 57 242 65 248 Q 73 254 81.5 251.5 Q 90 249 93.5 242.5 Q 97 236 97 223.5 Q 97 211 102 195.5 Q 107 180 101 173 Z" />
-                    <path d="M 38.5 258.5 Q 32 258 25.5 277 Q 19 296 31 315.5 Q 43 335 69.5 357.5 Q 96 380 116.5 392.5 Q 137 405 168.5 417.5 Q 200 430 242.5 428.5 Q 285 427 275.5 436 Q 266 445 254 447.5 Q 242 450 232 450 Q 222 450 197.5 443.5 Q 173 437 137 423 Q 101 409 90.5 401 Q 80 393 61 373 Q 42 353 32.5 350.5 Q 23 348 20.5 352 Q 18 356 28 383.5 Q 38 411 58 428 Q 78 445 87.5 450 Q 97 455 150 472.5 Q 203 490 229.5 490.5 Q 256 491 249 495.5 Q 242 500 207.5 499 Q 173 498 144.5 489 Q 116 480 98 469 Q 80 458 70 447 Q 60 436 49 432 Q 38 428 36 432.5 Q 34 437 37.5 450 Q 41 463 56 483 Q 71 503 87.5 512.5 Q 104 522 113.5 523 Q 123 524 152.5 533.5 Q 182 543 214.5 543 Q 247 543 263.5 534.5 Q 280 526 283.5 521 Q 287 516 287.5 510.5 Q 288 505 285.5 500 Q 283 495 278 491.5 Q 273 488 287.5 480.5 Q 302 473 308 463.5 Q 314 454 312 443.5 Q 310 433 300.5 428.5 Q 291 424 312.5 410.5 Q 334 397 336.5 391 Q 339 385 336.5 376 Q 334 367 324.5 363.5 Q 315 360 303.5 368 Q 292 376 278 382 Q 264 388 236 388 Q 208 388 195 383.5 Q 182 379 147 358.5 Q 112 338 93.5 322 Q 75 306 60 282.5 Q 45 259 38.5 258.5 Z" />
-                    <path d="M 486 371 Q 479 362 469 360.5 Q 459 359 452 366.5 Q 445 374 437.5 359 Q 430 344 420.5 338 Q 411 332 400.5 334 Q 390 336 385.5 345.5 Q 381 355 367.5 333.5 Q 354 312 347.5 309.5 Q 341 307 333 309 Q 325 311 321 321 Q 317 331 325 342.5 Q 333 354 339 368 Q 345 382 345 409.5 Q 345 437 340.5 450.5 Q 336 464 315.5 499 Q 295 534 279.5 552 Q 264 570 240 585.5 Q 216 601 215.5 607.5 Q 215 614 234.5 620.5 Q 254 627 273.5 614.5 Q 293 602 316 574.5 Q 339 547 350.5 528 Q 362 509 374.5 477.5 Q 387 446 385.5 403.5 Q 384 361 393.5 371.5 Q 403 382 405 403 Q 407 424 400.5 448.5 Q 394 473 380 509 Q 366 545 358 555.5 Q 350 566 330 585 Q 310 604 307.5 613.5 Q 305 623 309 625.5 Q 313 628 340.5 618 Q 368 608 385 588 Q 402 568 407 558.5 Q 412 549 429 497.5 Q 446 446 447 418 Q 448 390 452.5 397 Q 457 404 456 438.5 Q 455 473 446 501.5 Q 437 530 426 548 Q 415 566 404 576 Q 393 586 389 597 Q 385 608 389.5 610 Q 394 612 408 608 Q 422 604 440.5 590 Q 459 576 469 559 Q 479 542 480 532.5 Q 481 523 490.5 493.5 Q 500 464 500 431.5 Q 500 399 496.5 389.5 Q 493 380 486 371 Z" />
-                    <path d="M 538 441 Q 530 435 521.5 437.5 Q 513 440 509.5 446.5 Q 506 453 506 465.5 Q 506 478 501 493.5 Q 496 509 502 516 Q 508 523 520 515 Q 532 507 540 491 Q 548 475 547 461 Q 546 447 538 441 Z" />
-                    <path d="M 129 544 Q 124 548 124.5 553.5 Q 125 559 132 567 Q 139 575 155 583 Q 171 591 185 590 Q 199 589 205 581 Q 211 573 208.5 564.5 Q 206 556 199.5 552.5 Q 193 549 180.5 549 Q 168 549 156.5 544 Q 145 539 139.5 539.5 Q 134 540 129 544 Z" />
-                </g>
-                <g
-                    v-else-if="resolved.kind === 'preset'"
-                    class="seg-fab-symbol"
-                    fill="url(#seg-fab-geo-grad)"
-                >
-                    <!-- 顶部左右三角形 -->
-                    <path d="M13 175 L295 0 L295 136 Z" />
-                    <path d="M309 0 L591 175 L309 136 Z" />
-                    <!-- 左右上方三角面 -->
-                    <path d="M0 190 L285 150 L112 436 Z" />
-                    <path d="M319 150 L604 190 L491 436 Z" />
-                    <!-- 中央三角形 -->
-                    <path d="M122 445 L302 148 L481 445 Z" />
-                    <!-- 左右侧面 -->
-                    <path d="M1 223 L103 449 L11 527 Z" />
-                    <path d="M603 223 L501 449 L593 527 Z" />
-                    <!-- 底部左右三角形 -->
-                    <path d="M18 538 L111 461 L277 678 Z" />
-                    <path d="M493 461 L586 538 L327 678 Z" />
-                    <!-- 底部倒三角形 -->
-                    <path d="M126 459 L478 459 L302 690 Z" />
-                </g>
-                <!-- 自定义 SVG：形状代码吃同一块渐变，外发光 / 旋转动画照旧 -->
-                <g
-                    v-else
                     class="seg-fab-symbol seg-fab-symbol-custom"
-                    fill="url(#seg-fab-geo-grad)"
-                    v-html="resolved.kind === 'svg' ? resolved.inner : ''"
+                    fill="url(#seg-fab-grad)"
+                    v-html="resolved.inner"
                 ></g>
             </svg>
             <!-- 自定义外链图片：原图直显 -->
@@ -99,8 +59,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import type { CustomGraphic, FabAnimStyle, FabIconStyle } from '../config';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { CustomGraphic } from '../config';
 import {
     clampFabPos,
     defaultFabPos,
@@ -122,32 +82,31 @@ const props = defineProps<{
     expanded: boolean;
     floor?: number;
     busy?: boolean;
-    /** 图标样式：几何体 / 毛线球 / 指向某条自定义图形。 */
-    icon?: FabIconStyle;
-    /** 自定义图形列表（icon 指向 custom 时从这里找）。 */
+    /** 当前悬浮球图标（CustomGraphic id）。 */
+    icon?: string;
+    /** 图标列表（icon 指向这里某一条）。 */
     customGraphics?: CustomGraphic[];
     /** 阴影（外发光）色；带 alpha，透明度 0＝不发光（空串＝默认不发光）。 */
     glowColor?: string;
-    /** 生成动画样式。 */
-    anim?: FabAnimStyle;
+    /** 阴影横向偏移（px）。 */
+    glowX?: number;
+    /** 阴影纵向偏移（px）。 */
+    glowY?: number;
+    /** 阴影模糊半径（px）。 */
+    glowBlur?: number;
     /** 球外框边长（px）。 */
     size?: number;
-    /** 是否隐藏楼层数字（只 display:none，数值仍在 DOM 里）。 */
-    hideFloor?: boolean;
-    /** 楼层数字相对球中心偏移（px）。 */
-    floorX?: number;
-    floorY?: number;
 }>();
 const emit = defineEmits<{
     (e: 'click-fab'): void;
     (e: 'move', pos: FabPos): void;
 }>();
 
-/** 解析后的图形形态：预设 / 自定义 SVG / 自定义图片。 */
+/** 解析后的图形形态：SVG / 外链图片 / 空（无图标）。 */
 type ResolvedGraphic =
-    | { kind: 'preset'; preset: 'geometry' | 'yarn' }
     | { kind: 'svg'; inner: string; viewBox: string }
-    | { kind: 'image'; url: string };
+    | { kind: 'image'; url: string }
+    | { kind: 'empty' };
 
 /** 离屏 svg 测量：返回图形实际外接框的 viewBox；量不到就返回 fallback。 */
 function measureBBox(inner: string, fallback: string): string {
@@ -240,29 +199,88 @@ function sanitizeSvgInner(inner: string): string {
         return '';
     }
 }
-/** 把 icon 解析成实际要画的图形：预设 / 自定义 SVG / 自定义图片。 */
+/** 当前选中的图标（找不到就是 null）。 */
+const activeGraphic = computed<CustomGraphic | null>(() => {
+    const id = props.icon;
+    if (!id) {
+        return null;
+    }
+    return props.customGraphics?.find((g) => g.id === id) ?? null;
+});
+
+/** 把选中的图标解析成实际要画的图形：SVG / 外链图片 / 空。 */
 const resolved = computed<ResolvedGraphic>(() => {
-    const icon = props.icon;
-    if (!icon || icon === 'geometry' || icon === 'yarn') {
-        return { kind: 'preset', preset: icon === 'yarn' ? 'yarn' : 'geometry' };
+    const g = activeGraphic.value;
+    if (!g) {
+        return { kind: 'empty' };
     }
-    const target = props.customGraphics?.find((g) => g.id === icon.custom);
-    if (!target) {
-        return { kind: 'preset', preset: 'geometry' };
-    }
-    if (target.source.kind === 'svg') {
-        const { inner, viewBox } = parseSvgSource(target.source.svg);
+    if (g.source.kind === 'svg') {
+        const { inner, viewBox } = parseSvgSource(g.source.svg);
         if (!inner.trim()) {
-            return { kind: 'preset', preset: 'geometry' };
+            return { kind: 'empty' };
         }
         return { kind: 'svg', inner, viewBox };
     }
-    const url = target.source.url;
+    const url = g.source.url;
     if (!url) {
-        return { kind: 'preset', preset: 'geometry' };
+        return { kind: 'empty' };
     }
     return { kind: 'image', url };
 });
+
+/** 渐变坐标覆盖图形实际外接框：viewBox 形如 "minX minY width height"。 */
+const grad = computed<{ x1: number; y1: number; x2: number; y2: number }>(() => {
+    const raw = resolved.value.kind === 'svg' ? resolved.value.viewBox : '';
+    const parts = raw.trim().split(/\s+/).map(Number);
+    if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) {
+        return { x1: 0, y1: 0, x2: 100, y2: 100 };
+    }
+    const [x, y, w, h] = parts;
+    return { x1: x, y1: y, x2: x + w, y2: y + h };
+});
+
+/** 当前图标的生成动画 / 楼层显隐，都挂在图标自己身上。 */
+const anim = computed(() => activeGraphic.value?.fabAnim ?? 'spin');
+const hideFloor = computed(() => activeGraphic.value?.fabHideFloor ?? false);
+
+/** 自定义动画 CSS：把 @keyframes 提到顶层，其余声明套到图标元素上。 */
+const customAnimCss = computed(() => activeGraphic.value?.fabAnimCss ?? '');
+
+function buildCustomAnimStyle(css: string): string {
+    const keyframes: string[] = [];
+    const rest = css.replace(/@(?:-webkit-)?keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, (block) => {
+        keyframes.push(block);
+        return '';
+    }).trim();
+    const parts: string[] = [];
+    if (rest) {
+        parts.push(`.seg-fab-anim-custom .seg-fab-symbol { ${rest} }`);
+    }
+    if (keyframes.length) {
+        parts.push(...keyframes);
+    }
+    return parts.join('\n');
+}
+
+let customAnimStyleEl: HTMLStyleElement | null = null;
+
+function syncCustomAnimStyle(): void {
+    const css = anim.value === 'custom' ? customAnimCss.value.trim() : '';
+    if (!css) {
+        customAnimStyleEl?.remove();
+        customAnimStyleEl = null;
+        return;
+    }
+    if (!customAnimStyleEl) {
+        const el = document.createElement('style');
+        el.setAttribute('data-seg-fab-custom', '');
+        document.head.appendChild(el);
+        customAnimStyleEl = el;
+    }
+    customAnimStyleEl.textContent = buildCustomAnimStyle(css);
+}
+
+watch([anim, customAnimCss], syncCustomAnimStyle, { immediate: true });
 
 /** 图片图标样式：background 直接放 url，按比例 contain（跨域图无法做 mask，故只做原图）。 */
 const imageStyle = computed<Record<string, string>>(() => {
@@ -286,9 +304,12 @@ const rootStyle = computed<Record<string, string>>(() => {
         width: `${size}px`,
         height: `${size}px`,
         '--seg-fab-floor-size': `${Math.round(size * 0.36)}px`,
-        '--seg-fab-floor-x': `${props.floorX ?? 0}px`,
-        '--seg-fab-floor-y': `${props.floorY ?? 0}px`,
+        '--seg-fab-floor-x': `${activeGraphic.value?.fabFloorX ?? 0}px`,
+        '--seg-fab-floor-y': `${activeGraphic.value?.fabFloorY ?? 0}px`,
     };
+    style['--seg-fab-glow-x'] = `${props.glowX ?? 0}px`;
+    style['--seg-fab-glow-y'] = `${props.glowY ?? 0}px`;
+    style['--seg-fab-glow-blur'] = `${Math.max(0, props.glowBlur ?? 10)}px`;
     if (props.glowColor) {
         style['--seg-fab-glow-color'] = props.glowColor;
     }
@@ -625,6 +646,8 @@ onBeforeUnmount(() => {
     window.removeEventListener('resize', scheduleClamp);
     window.removeEventListener('seg:preview-fab', onPreviewFab);
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    customAnimStyleEl?.remove();
+    customAnimStyleEl = null;
     observer?.disconnect();
     observer = null;
     if (frame !== null) {

@@ -152,7 +152,7 @@ export type CustomGraphicSource =
     | { kind: 'svg'; svg: string }
     | { kind: 'image'; url: string };
 
-/** 一条自定义图形（按保存顺序编号 1、2、3…，可增删改）。 */
+/** 一条图标（悬浮球图形）：形状来源 + 每个图标自己的楼层显隐 / 位移 / 生成动画。 */
 export interface CustomGraphic {
     /** 唯一 id。 */
     id: string;
@@ -160,40 +160,49 @@ export interface CustomGraphic {
     name: string;
     /** 图形来源。 */
     source: CustomGraphicSource;
-}
-
-/** 生成动画样式：变速旋转 / 匀速旋转 / 不旋转 / 弹性缩放 / 呼吸光。 */
-export type FabAnimStyle = 'spin' | 'spin-fix' | 'none' | 'pulse' | 'breath';
-
-/** 悬浮球图标样式：几何体 / 毛线球预设，或指向某条自定义图形。 */
-export type FabIconStyle = 'geometry' | 'yarn' | { custom: string };
-
-/** 一套配色组：除球尺寸与楼层数字偏移外的全部悬浮球设置，可多套存进全局 KV。 */
-export interface ColorPalette extends AppearanceColors {
-    /** 唯一 id。 */
-    id: string;
-    /** 悬浮球图标样式。 */
-    fabIcon: FabIconStyle;
     /** 生成动画样式。 */
     fabAnim: FabAnimStyle;
-    /** 是否隐藏楼层数字。 */
-    fabHideFloor: boolean;
-}
-
-/** 外观设置：悬浮球四色、图标、动画、尺寸与楼层数（面板配色一律跟随酒馆主题）。 */
-export interface AppearanceSettings extends AppearanceColors {
-    /** 悬浮球图标样式。 */
-    fabIcon: FabIconStyle;
-    /** 生成动画样式。 */
-    fabAnim: FabAnimStyle;
-    /** 悬浮球尺寸（px，球外框边长）。 */
-    fabSize: number;
+    /** 自定义动画 CSS（fabAnim === 'custom' 时生效，可含 @keyframes）。 */
+    fabAnimCss: string;
     /** 是否隐藏楼层数字（只隐藏显示，数值仍保留）。 */
     fabHideFloor: boolean;
     /** 楼层数字相对球中心的横向偏移（px，往右为正）。 */
     fabFloorX: number;
     /** 楼层数字相对球中心的纵向偏移（px，往下为正）。 */
     fabFloorY: number;
+}
+
+/** 生成动画样式：变速旋转 / 匀速旋转 / 不旋转 / 弹性缩放 / 呼吸光 / 自定义 CSS。 */
+export type FabAnimStyle = 'spin' | 'spin-fix' | 'none' | 'pulse' | 'breath' | 'custom';
+
+/** 阴影位置/模糊参数：和阴影色一起组合成 drop-shadow(x y blur color)。 */
+export interface FabGlowShadow {
+    /** 水平偏移（px，往右为正）。 */
+    fabGlowX: number;
+    /** 垂直偏移（px，往下为正）。 */
+    fabGlowY: number;
+    /** 模糊半径（px）。 */
+    fabGlowBlur: number;
+}
+
+/** 内置默认图标（骰子 / 毛线球）的稳定 id，fabIcon 与配色组都引用它。 */
+export const DEFAULT_GRAPHIC_DICE_ID = 'seg-dice';
+export const DEFAULT_GRAPHIC_YARN_ID = 'seg-yarn';
+
+/** 一套配色组：悬浮球四色 + 阴影参数 + 用哪个图标，可多套存进全局 KV。 */
+export interface ColorPalette extends AppearanceColors, FabGlowShadow {
+    /** 唯一 id。 */
+    id: string;
+    /** 用哪条图标（CustomGraphic id）。 */
+    fabIcon: string;
+}
+
+/** 外观设置：悬浮球四色、阴影参数、图标与球尺寸（动画 / 楼层显隐位移都挂在图标自己身上）。 */
+export interface AppearanceSettings extends AppearanceColors, FabGlowShadow {
+    /** 当前悬浮球图标（CustomGraphic id）。 */
+    fabIcon: string;
+    /** 悬浮球尺寸（px，球外框边长）。 */
+    fabSize: number;
 }
 
 /** 楼层数字偏移的可调范围（px）。 */
@@ -205,25 +214,31 @@ export const DEFAULT_FAB_SIZE = 44;
 export const FAB_SIZE_MIN = 28;
 export const FAB_SIZE_MAX = 72;
 
-/** 外观默认值：球三色跟随酒馆主题，阴影色默认空串（不发光）。 */
+/** 阴影位置/模糊默认值与可调范围。 */
+export const DEFAULT_FAB_GLOW_BLUR = 10;
+export const FAB_GLOW_OFF_MIN = -40;
+export const FAB_GLOW_OFF_MAX = 40;
+export const FAB_GLOW_BLUR_MIN = 0;
+export const FAB_GLOW_BLUR_MAX = 50;
+
+/** 外观默认值：球三色跟随酒馆主题，阴影色默认空串（不发光），默认用骰子图标。 */
 export function defaultAppearance(): AppearanceSettings {
     return {
         fabText: FOLLOW_APPEARANCE_COLORS.fabText,
         fabFrom: FOLLOW_APPEARANCE_COLORS.fabFrom,
         fabTo: FOLLOW_APPEARANCE_COLORS.fabTo,
-        fabIcon: 'geometry',
+        fabIcon: DEFAULT_GRAPHIC_DICE_ID,
         fabGlowColor: '',
-        fabAnim: 'spin',
+        fabGlowX: 0,
+        fabGlowY: 0,
+        fabGlowBlur: DEFAULT_FAB_GLOW_BLUR,
         fabSize: DEFAULT_FAB_SIZE,
-        fabHideFloor: false,
-        fabFloorX: 0,
-        fabFloorY: 0,
     };
 }
 
-/** 生成动画容错：只认五种，否则回默认变速旋转。 */
+/** 生成动画容错：只认六种，否则回默认变速旋转。 */
 function normalizeFabAnim(value: unknown): FabAnimStyle {
-    return value === 'spin-fix' || value === 'none' || value === 'pulse' || value === 'breath'
+    return value === 'spin-fix' || value === 'none' || value === 'pulse' || value === 'breath' || value === 'custom'
         ? value
         : 'spin';
 }
@@ -294,6 +309,16 @@ function normalizeFabColors(value: unknown): AppearanceColors {
     };
 }
 
+/** 阴影参数容错：缺省回默认值，越界夹回范围。 */
+function normalizeFabGlowShadow(value: unknown): FabGlowShadow {
+    const raw = (value && typeof value === 'object' ? value : {}) as Partial<FabGlowShadow>;
+    return {
+        fabGlowX: clampInt(raw.fabGlowX, FAB_GLOW_OFF_MIN, FAB_GLOW_OFF_MAX, 0),
+        fabGlowY: clampInt(raw.fabGlowY, FAB_GLOW_OFF_MIN, FAB_GLOW_OFF_MAX, 0),
+        fabGlowBlur: clampInt(raw.fabGlowBlur, FAB_GLOW_BLUR_MIN, FAB_GLOW_BLUR_MAX, DEFAULT_FAB_GLOW_BLUR),
+    };
+}
+
 /** 外观容错：缺失字段回退默认值。 */
 function normalizeAppearance(value: unknown): AppearanceSettings {
     const base = defaultAppearance();
@@ -307,16 +332,13 @@ function normalizeAppearance(value: unknown): AppearanceSettings {
         fabFrom: colors.fabFrom,
         fabTo: colors.fabTo,
         fabGlowColor: colors.fabGlowColor,
+        ...normalizeFabGlowShadow(raw),
         fabIcon: normalizeFabIcon(raw.fabIcon),
-        fabAnim: normalizeFabAnim(raw.fabAnim),
         fabSize: clampInt(raw.fabSize, FAB_SIZE_MIN, FAB_SIZE_MAX, base.fabSize),
-        fabHideFloor: raw.fabHideFloor === true,
-        fabFloorX: clampInt(raw.fabFloorX, FAB_FLOOR_OFF_MIN, FAB_FLOOR_OFF_MAX, 0),
-        fabFloorY: clampInt(raw.fabFloorY, FAB_FLOOR_OFF_MIN, FAB_FLOOR_OFF_MAX, 0),
     };
 }
 
-/** 配色组容错：id 存在即认，四色缺省留空串（＝跟随主题），图标缺省几何体。 */
+/** 配色组容错：id 存在即认，四色缺省回退主题，阴影缺省回默认，图标缺省骰子。 */
 function normalizePalette(value: unknown): ColorPalette | null {
     if (!value || typeof value !== 'object') {
         return null;
@@ -328,10 +350,9 @@ function normalizePalette(value: unknown): ColorPalette | null {
     }
     return {
         ...normalizeFabColors(raw),
+        ...normalizeFabGlowShadow(raw),
         id,
         fabIcon: normalizeFabIcon(raw.fabIcon),
-        fabAnim: normalizeFabAnim(raw.fabAnim),
-        fabHideFloor: raw.fabHideFloor === true,
     };
 }
 
@@ -381,7 +402,16 @@ function normalizeCustomGraphic(value: unknown): CustomGraphic | null {
     if (!id || !source) {
         return null;
     }
-    return { id, name: typeof raw.name === 'string' ? raw.name.trim() : '', source };
+    return {
+        id,
+        name: typeof raw.name === 'string' ? raw.name.trim() : '',
+        source,
+        fabAnim: normalizeFabAnim(raw.fabAnim),
+        fabAnimCss: typeof raw.fabAnimCss === 'string' ? raw.fabAnimCss : '',
+        fabHideFloor: raw.fabHideFloor === true,
+        fabFloorX: clampInt(raw.fabFloorX, FAB_FLOOR_OFF_MIN, FAB_FLOOR_OFF_MAX, 0),
+        fabFloorY: clampInt(raw.fabFloorY, FAB_FLOOR_OFF_MIN, FAB_FLOOR_OFF_MAX, 0),
+    };
 }
 
 /** 自定义图形列表容错。 */
@@ -400,21 +430,81 @@ export function createCustomGraphic(): CustomGraphic {
         id: `gfx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         name: '',
         source: { kind: 'svg', svg: '' },
+        fabAnim: 'spin',
+        fabAnimCss: '',
+        fabHideFloor: false,
+        fabFloorX: 0,
+        fabFloorY: 0,
     };
 }
 
-/** 图标样式容错：预设字符串认，或带 custom 的对象认（指向自定义图形 id）。 */
-function normalizeFabIcon(value: unknown): FabIconStyle {
+/** 默认骰子图标（原「几何体」）的 SVG 内层形状。 */
+const DEFAULT_DICE_SVG = [
+    '<path d="M13 175 L295 0 L295 136 Z"/>',
+    '<path d="M309 0 L591 175 L309 136 Z"/>',
+    '<path d="M0 190 L285 150 L112 436 Z"/>',
+    '<path d="M319 150 L604 190 L491 436 Z"/>',
+    '<path d="M122 445 L302 148 L481 445 Z"/>',
+    '<path d="M1 223 L103 449 L11 527 Z"/>',
+    '<path d="M603 223 L501 449 L593 527 Z"/>',
+    '<path d="M18 538 L111 461 L277 678 Z"/>',
+    '<path d="M493 461 L586 538 L327 678 Z"/>',
+    '<path d="M126 459 L478 459 L302 690 Z"/>',
+].join('');
+
+/** 默认毛线球图标的 SVG 内层形状。 */
+const DEFAULT_YARN_SVG = [
+    '<path d="M 388 77 Q 386 74 367.5 68 Q 349 62 329.5 74.5 Q 310 87 287 114.5 Q 264 142 252.5 161 Q 241 180 228.5 211.5 Q 216 243 217.5 285.5 Q 219 328 209.5 317.5 Q 200 307 198 286 Q 196 265 202.5 240.5 Q 209 216 223 180 Q 237 144 245 133.5 Q 253 123 273.5 103.5 Q 294 84 296 75 Q 298 66 294 63.5 Q 290 61 263.5 70.5 Q 237 80 231 84.5 Q 225 89 213 105 Q 201 121 196 130.5 Q 191 140 174 191.5 Q 157 243 156 271 Q 155 299 150.5 292 Q 146 285 147 250.5 Q 148 216 154 202 Q 160 188 163 173.5 Q 166 159 177 141 Q 188 123 199 113 Q 210 103 214 92 Q 218 81 213.5 79 Q 209 77 195 81 Q 181 85 162 99.5 Q 143 114 133.5 130.5 Q 124 147 123 156.5 Q 122 166 112.5 195.5 Q 103 225 103 257.5 Q 103 290 111.5 306.5 Q 120 323 125 326.5 Q 130 330 135.5 330.5 Q 141 331 146 328.5 Q 151 326 154.5 321 Q 158 316 165.5 330.5 Q 173 345 182.5 351 Q 192 357 202.5 355 Q 213 353 217.5 343.5 Q 222 334 231 351 Q 240 368 244.5 372.5 Q 249 377 255 379.5 Q 261 382 270 379.5 Q 279 377 282.5 367.5 Q 286 358 278 346.5 Q 270 335 264 321 Q 258 307 258 279.5 Q 258 252 262.5 238.5 Q 267 225 287.5 190 Q 308 155 323.5 137 Q 339 119 363.5 103 Q 388 87 389 83.5 Q 390 80 388 77 Z"/>',
+    '<path d="M 398.5 106.5 Q 393 113 395 123 Q 397 133 403.5 136.5 Q 410 140 422.5 140 Q 435 140 450.5 145 Q 466 150 473 144 Q 480 138 472 126 Q 464 114 448 106 Q 432 98 418 99 Q 404 100 398.5 106.5 Z"/>',
+    '<path d="M 339.5 154.5 Q 323 163 319.5 168 Q 316 173 315.5 178.5 Q 315 184 317.5 189 Q 320 194 325 197.5 Q 330 201 315.5 208.5 Q 301 216 295 225.5 Q 289 235 291 245.5 Q 293 256 302.5 260.5 Q 312 265 296 273.5 Q 280 282 274 287.5 Q 268 293 266 301.5 Q 264 310 266.5 316 Q 269 322 276 325.5 Q 283 329 287 328.5 Q 291 328 301 320.5 Q 311 313 325 307 Q 339 301 367 301 Q 395 301 408 305.5 Q 421 310 456 330.5 Q 491 351 509.5 367 Q 528 383 543 406.5 Q 558 430 564.5 430.5 Q 571 431 577.5 412 Q 584 393 583 389.5 Q 582 386 570.5 369.5 Q 559 353 531.5 330 Q 504 307 485 295.5 Q 466 284 434.5 271.5 Q 403 259 360.5 260.5 Q 318 262 327.5 253 Q 337 244 349 241.5 Q 361 239 371 239 Q 381 239 405.5 245.5 Q 430 252 466 266 Q 502 280 512.5 288 Q 523 296 542 316 Q 561 336 570.5 338.5 Q 580 341 582.5 337 Q 585 333 575 305.5 Q 565 278 545 261 Q 525 244 515.5 239 Q 506 234 453 216.5 Q 400 199 373.5 198.5 Q 347 198 354 193.5 Q 361 189 395.5 190 Q 430 191 444 197 Q 458 203 472.5 206 Q 487 209 505 220 Q 523 231 533 242 Q 543 253 554 257 Q 565 261 567 256.5 Q 569 252 565.5 239 Q 562 226 547 206 Q 532 186 515.5 176.5 Q 499 167 489.5 166 Q 480 165 450.5 155.5 Q 421 146 388.5 146 Q 356 146 339.5 154.5 Z"/>',
+    '<path d="M 101 173 Q 95 166 83 174 Q 71 182 63 198 Q 55 214 56 228 Q 57 242 65 248 Q 73 254 81.5 251.5 Q 90 249 93.5 242.5 Q 97 236 97 223.5 Q 97 211 102 195.5 Q 107 180 101 173 Z"/>',
+    '<path d="M 38.5 258.5 Q 32 258 25.5 277 Q 19 296 31 315.5 Q 43 335 69.5 357.5 Q 96 380 116.5 392.5 Q 137 405 168.5 417.5 Q 200 430 242.5 428.5 Q 285 427 275.5 436 Q 266 445 254 447.5 Q 242 450 232 450 Q 222 450 197.5 443.5 Q 173 437 137 423 Q 101 409 90.5 401 Q 80 393 61 373 Q 42 353 32.5 350.5 Q 23 348 20.5 352 Q 18 356 28 383.5 Q 38 411 58 428 Q 78 445 87.5 450 Q 97 455 150 472.5 Q 203 490 229.5 490.5 Q 256 491 249 495.5 Q 242 500 207.5 499 Q 173 498 144.5 489 Q 116 480 98 469 Q 80 458 70 447 Q 60 436 49 432 Q 38 428 36 432.5 Q 34 437 37.5 450 Q 41 463 56 483 Q 71 503 87.5 512.5 Q 104 522 113.5 523 Q 123 524 152.5 533.5 Q 182 543 214.5 543 Q 247 543 263.5 534.5 Q 280 526 283.5 521 Q 287 516 287.5 510.5 Q 288 505 285.5 500 Q 283 495 278 491.5 Q 273 488 287.5 480.5 Q 302 473 308 463.5 Q 314 454 312 443.5 Q 310 433 300.5 428.5 Q 291 424 312.5 410.5 Q 334 397 336.5 391 Q 339 385 336.5 376 Q 334 367 324.5 363.5 Q 315 360 303.5 368 Q 292 376 278 382 Q 264 388 236 388 Q 208 388 195 383.5 Q 182 379 147 358.5 Q 112 338 93.5 322 Q 75 306 60 282.5 Q 45 259 38.5 258.5 Z"/>',
+    '<path d="M 486 371 Q 479 362 469 360.5 Q 459 359 452 366.5 Q 445 374 437.5 359 Q 430 344 420.5 338 Q 411 332 400.5 334 Q 390 336 385.5 345.5 Q 381 355 367.5 333.5 Q 354 312 347.5 309.5 Q 341 307 333 309 Q 325 311 321 321 Q 317 331 325 342.5 Q 333 354 339 368 Q 345 382 345 409.5 Q 345 437 340.5 450.5 Q 336 464 315.5 499 Q 295 534 279.5 552 Q 264 570 240 585.5 Q 216 601 215.5 607.5 Q 215 614 234.5 620.5 Q 254 627 273.5 614.5 Q 293 602 316 574.5 Q 339 547 350.5 528 Q 362 509 374.5 477.5 Q 387 446 385.5 403.5 Q 384 361 393.5 371.5 Q 403 382 405 403 Q 407 424 400.5 448.5 Q 394 473 380 509 Q 366 545 358 555.5 Q 350 566 330 585 Q 310 604 307.5 613.5 Q 305 623 309 625.5 Q 313 628 340.5 618 Q 368 608 385 588 Q 402 568 407 558.5 Q 412 549 429 497.5 Q 446 446 447 418 Q 448 390 452.5 397 Q 457 404 456 438.5 Q 455 473 446 501.5 Q 437 530 426 548 Q 415 566 404 576 Q 393 586 389 597 Q 385 608 389.5 610 Q 394 612 408 608 Q 422 604 440.5 590 Q 459 576 469 559 Q 479 542 480 532.5 Q 481 523 490.5 493.5 Q 500 464 500 431.5 Q 500 399 496.5 389.5 Q 493 380 486 371 Z"/>',
+    '<path d="M 538 441 Q 530 435 521.5 437.5 Q 513 440 509.5 446.5 Q 506 453 506 465.5 Q 506 478 501 493.5 Q 496 509 502 516 Q 508 523 520 515 Q 532 507 540 491 Q 548 475 547 461 Q 546 447 538 441 Z"/>',
+    '<path d="M 129 544 Q 124 548 124.5 553.5 Q 125 559 132 567 Q 139 575 155 583 Q 171 591 185 590 Q 199 589 205 581 Q 211 573 208.5 564.5 Q 206 556 199.5 552.5 Q 193 549 180.5 549 Q 168 549 156.5 544 Q 145 539 139.5 539.5 Q 134 540 129 544 Z"/>',
+].join('');
+
+/** 下载后默认给的两条图标：骰子与毛线球（可按普通图标删除 / 编辑）。 */
+export function createDefaultGraphics(): CustomGraphic[] {
+    return [
+        {
+            id: DEFAULT_GRAPHIC_DICE_ID,
+            name: '🎲六面骰',
+            source: { kind: 'svg', svg: DEFAULT_DICE_SVG },
+            fabAnim: 'spin',
+            fabAnimCss: '',
+            fabHideFloor: false,
+            fabFloorX: 0,
+            fabFloorY: 0,
+        },
+        {
+            id: DEFAULT_GRAPHIC_YARN_ID,
+            name: '🧶毛线球',
+            source: { kind: 'svg', svg: DEFAULT_YARN_SVG },
+            fabAnim: 'spin',
+            fabAnimCss: '',
+            fabHideFloor: false,
+            fabFloorX: 0,
+            fabFloorY: 0,
+        },
+    ];
+}
+
+/** 图标容错：返回自定义图形 id；旧预设字符串映射到内置默认图形。 */
+function normalizeFabIcon(value: unknown): string {
     if (value === 'yarn') {
-        return 'yarn';
+        return DEFAULT_GRAPHIC_YARN_ID;
+    }
+    if (value === 'geometry') {
+        return DEFAULT_GRAPHIC_DICE_ID;
     }
     if (value && typeof value === 'object') {
         const custom = (value as { custom?: unknown }).custom;
         if (typeof custom === 'string' && custom.trim()) {
-            return { custom: custom.trim() };
+            return custom.trim();
         }
     }
-    return 'geometry';
+    return DEFAULT_GRAPHIC_DICE_ID;
 }
 
 /** 默认预制回复模板。 */
@@ -649,6 +739,10 @@ export async function loadSettings(c: StContext): Promise<SegSettings> {
     base.appearance = normalizeAppearance(rawAppearance);
     base.customApis = normalizeCustomApis(rawCustomApis);
     base.customGraphics = normalizeCustomGraphics(rawCustomGraphics);
+    // 首次（或列表被删空）时给两条内置图标，之后可自由删除。
+    if (base.customGraphics.length === 0) {
+        base.customGraphics = createDefaultGraphics();
+    }
     return base;
 }
 

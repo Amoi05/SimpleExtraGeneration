@@ -259,8 +259,9 @@
             </div>
         </div>
         <div v-else-if="view === 'appearance'" class="seg-detail-page">
-            <!-- 外观：球尺寸 / 配色组（含图标、光效）/ 三个选色 -->
+            <!-- 尺寸 -->
             <div class="seg-section">
+                <div class="seg-page-title">尺寸</div>
                 <div class="seg-line">
                     <span class="seg-line-label seg-line-label-wide">尺寸</span>
                     <input
@@ -275,42 +276,34 @@
                     />
                     <span class="seg-line-unit">px</span>
                 </div>
-                <div class="seg-line">
-                    <PaletteEditor
-                        :appearance="appearance"
-                        :palette-state="props.paletteState ?? { palettes: [], activeId: '' }"
-                        @change="notifyChange"
-                        @palettes-change="$emit('palettes-change', $event)"
-                    >
-                        <template #mid>
-                            <!-- 图标：预设两个 + 自定义图形列表（按顺序编号，可增删改） -->
+            </div>
+
+            <!-- 配色：配色组条 + 四色 + 阴影参数 -->
+            <div class="seg-section">
+                <div class="seg-page-title">配色</div>
+                <PaletteEditor
+                    :appearance="appearance"
+                    :palette-state="props.paletteState ?? { palettes: [], activeId: '' }"
+                    @change="notifyChange"
+                    @palettes-change="$emit('palettes-change', $event)"
+                ></PaletteEditor>
+            </div>
+
+            <!-- 图标：图标行 + 自定义图形编辑 -->
+            <div class="seg-section">
+                <div class="seg-page-title">图标</div>
+                            <!-- 图标行：所有图标（含默认骰子/毛线球）点选切换 + 新增 + 播放预览 -->
                             <div class="seg-line">
-                                <span class="seg-line-label seg-line-label-wide">图标</span>
-                                <button
-                                    type="button"
-                                    class="seg-ico-toggle"
-                                    :class="{ 'seg-ico-toggle-on': appearance.fabIcon === 'geometry' }"
-                                    title="几何体图标"
-                                    aria-label="几何体图标"
-                                    @click="setFabIcon('geometry')"
-                                ><i class="fa-solid fa-cubes"></i></button>
-                                <button
-                                    type="button"
-                                    class="seg-ico-toggle"
-                                    :class="{ 'seg-ico-toggle-on': appearance.fabIcon === 'yarn' }"
-                                    title="毛线球图标"
-                                    aria-label="毛线球图标"
-                                    @click="setFabIcon('yarn')"
-                                ><i class="fa-solid fa-circle-notch"></i></button>
+                                <span class="seg-line-label seg-line-label-wide">选择</span>
                                 <button
                                     v-for="(g, gi) in settings.customGraphics"
                                     :key="g.id"
                                     type="button"
                                     class="seg-ico-toggle seg-ico-toggle-num"
-                                    :class="{ 'seg-ico-toggle-on': isCustomIconSelected(g.id) }"
+                                    :class="{ 'seg-ico-toggle-on': isActiveIcon(g.id) }"
                                     :title="g.name || `自定义图形 ${gi + 1}`"
                                     :aria-label="g.name || `自定义图形 ${gi + 1}`"
-                                    @click="setFabIcon({ custom: g.id })"
+                                    @click="setFabIcon(g.id)"
                                 >{{ gfxButtonLabel(g, gi) }}</button>
                                 <button
                                     type="button"
@@ -319,6 +312,14 @@
                                     aria-label="新增自定义图形"
                                     @click="addCustomGraphic"
                                 ><i class="fa-solid fa-plus"></i></button>
+                                <button
+                                    type="button"
+                                    class="seg-btn seg-btn-sm"
+                                    :class="{ 'seg-ico-toggle-on': previewingFab }"
+                                    title="模拟生成中的动画"
+                                    aria-label="模拟生成中动画"
+                                    @click="togglePreviewFab"
+                                >播放</button>
                             </div>
                             <!-- 自定义图形编辑：每项按序号折叠，可改类型/内容/图片模式、可删 -->
                             <div v-if="settings.customGraphics.length" class="seg-gfx-list">
@@ -389,105 +390,114 @@
                                                 />
                                             </div>
                                         </template>
+                                        <!-- 楼层数：这个图标自己的显隐 + 位移 -->
+                                        <div class="seg-line">
+                                            <span class="seg-line-label seg-line-label-wide">楼层数</span>
+                                            <button
+                                                type="button"
+                                                class="seg-ico-toggle"
+                                                :class="{ 'seg-ico-toggle-on': !g.fabHideFloor }"
+                                                :title="g.fabHideFloor ? '已隐藏（点击显示）' : '显示中（点击隐藏）'"
+                                                :aria-label="g.fabHideFloor ? '显示楼层数字' : '隐藏楼层数字'"
+                                                @click="toggleGfxHideFloor(g)"
+                                            ><i :class="g.fabHideFloor ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'"></i></button>
+                                            <input
+                                                class="seg-line-num seg-fab-size-num"
+                                                type="number"
+                                                :min="FAB_FLOOR_OFF_MIN"
+                                                :max="FAB_FLOOR_OFF_MAX"
+                                                step="1"
+                                                :value="g.fabFloorX"
+                                                aria-label="楼层数横向偏移"
+                                                @input="onGfxFloorInput(g, 'x', $event)"
+                                            />
+                                            <span class="seg-line-unit">px</span>
+                                            <input
+                                                class="seg-line-num seg-fab-size-num"
+                                                type="number"
+                                                :min="FAB_FLOOR_OFF_MIN"
+                                                :max="FAB_FLOOR_OFF_MAX"
+                                                step="1"
+                                                :value="g.fabFloorY"
+                                                aria-label="楼层数纵向偏移"
+                                                @input="onGfxFloorInput(g, 'y', $event)"
+                                            />
+                                            <span class="seg-line-unit">px</span>
+                                            <button
+                                                type="button"
+                                                class="seg-btn seg-btn-sm"
+                                                title="位置复原到居中"
+                                                aria-label="位置复原"
+                                                @click="resetGfxFloorPos(g)"
+                                            >复原</button>
+                                        </div>
+                                        <!-- 动画：这个图标自己的生成动画，5 选 1 -->
+                                        <div class="seg-line">
+                                            <span class="seg-line-label seg-line-label-wide">动画</span>
+                                            <button
+                                                type="button"
+                                                class="seg-ico-toggle"
+                                                :class="{ 'seg-ico-toggle-on': g.fabAnim === 'spin' }"
+                                                title="变速旋转（原来的回弹式旋转）"
+                                                aria-label="变速旋转"
+                                                @click="setGfxAnim(g, 'spin')"
+                                            ><i class="fa-solid fa-arrows-rotate"></i></button>
+                                            <button
+                                                type="button"
+                                                class="seg-ico-toggle"
+                                                :class="{ 'seg-ico-toggle-on': g.fabAnim === 'spin-fix' }"
+                                                title="匀速旋转"
+                                                aria-label="匀速旋转"
+                                                @click="setGfxAnim(g, 'spin-fix')"
+                                            ><i class="fa-solid fa-rotate"></i></button>
+                                            <button
+                                                type="button"
+                                                class="seg-ico-toggle"
+                                                :class="{ 'seg-ico-toggle-on': g.fabAnim === 'none' }"
+                                                title="不旋转"
+                                                aria-label="不旋转"
+                                                @click="setGfxAnim(g, 'none')"
+                                            ><i class="fa-solid fa-ban"></i></button>
+                                            <button
+                                                type="button"
+                                                class="seg-ico-toggle"
+                                                :class="{ 'seg-ico-toggle-on': g.fabAnim === 'pulse' }"
+                                                title="弹性缩放（心跳）"
+                                                aria-label="弹性缩放"
+                                                @click="setGfxAnim(g, 'pulse')"
+                                            ><i class="fa-solid fa-heart-pulse"></i></button>
+                                            <button
+                                                type="button"
+                                                class="seg-ico-toggle"
+                                                :class="{ 'seg-ico-toggle-on': g.fabAnim === 'breath' }"
+                                                title="呼吸光（阴影缩放）"
+                                                aria-label="呼吸光"
+                                                @click="setGfxAnim(g, 'breath')"
+                                            ><i class="fa-solid fa-fire"></i></button>
+                                            <button
+                                                type="button"
+                                                class="seg-ico-toggle"
+                                                :class="{ 'seg-ico-toggle-on': g.fabAnim === 'custom' }"
+                                                title="自定义动画 CSS"
+                                                aria-label="自定义动画 CSS"
+                                                @click="setGfxAnim(g, 'custom')"
+                                            ><i class="fa-solid fa-code"></i></button>
+                                        </div>
+                                        <!-- 自定义动画 CSS：可含 @keyframes；@keyframes 放顶层，其余声明作用到图标 -->
+                                        <div v-if="g.fabAnim === 'custom'" class="seg-field seg-field-full">
+                                            <span>自定义动画 CSS（可含 @keyframes，@keyframes 放顶层，其余声明作用到图标）</span>
+                                            <textarea
+                                                rows="4"
+                                                class="seg-regex-input"
+                                                :value="g.fabAnimCss"
+                                                aria-label="自定义动画 CSS"
+                                                placeholder="animation: my-spin 1s linear infinite;&#10;@keyframes my-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }"
+                                                @input="onGfxAnimCssInput(g, $event)"
+                                            ></textarea>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                            <!-- 楼层数：一个按钮切换显/隐；右侧直接是对齐偏移与复原 -->
-                            <div class="seg-line">
-                                <span class="seg-line-label seg-line-label-wide">楼层数</span>
-                                <button
-                                    type="button"
-                                    class="seg-ico-toggle"
-                                    :class="{ 'seg-ico-toggle-on': !appearance.fabHideFloor }"
-                                    :title="appearance.fabHideFloor ? '已隐藏（点击显示）' : '显示中（点击隐藏）'"
-                                    :aria-label="appearance.fabHideFloor ? '显示楼层数字' : '隐藏楼层数字'"
-                                    @click="toggleFabHideFloor"
-                                ><i :class="appearance.fabHideFloor ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'"></i></button>
-                                <input
-                                    class="seg-line-num seg-fab-size-num"
-                                    type="number"
-                                    :min="FAB_FLOOR_OFF_MIN"
-                                    :max="FAB_FLOOR_OFF_MAX"
-                                    step="1"
-                                    :value="appearance.fabFloorX"
-                                    aria-label="楼层数横向偏移"
-                                    @input="onFabFloorInput('x', $event)"
-                                />
-                                <span class="seg-line-unit">px</span>
-                                <input
-                                    class="seg-line-num seg-fab-size-num"
-                                    type="number"
-                                    :min="FAB_FLOOR_OFF_MIN"
-                                    :max="FAB_FLOOR_OFF_MAX"
-                                    step="1"
-                                    :value="appearance.fabFloorY"
-                                    aria-label="楼层数纵向偏移"
-                                    @input="onFabFloorInput('y', $event)"
-                                />
-                                <span class="seg-line-unit">px</span>
-                                <button
-                                    type="button"
-                                    class="seg-btn seg-btn-sm"
-                                    title="位置复原到居中"
-                                    aria-label="位置复原"
-                                    @click="resetFabFloorPos"
-                                >复原</button>
-                            </div>
-                            <!-- 动画：5 选 1（变速旋转 / 匀速旋转 / 不旋转 / 弹性缩放 / 呼吸光）+ 播放预览 -->
-                            <div class="seg-line">
-                                <span class="seg-line-label seg-line-label-wide">动画</span>
-                                <button
-                                    type="button"
-                                    class="seg-ico-toggle"
-                                    :class="{ 'seg-ico-toggle-on': appearance.fabAnim === 'spin' }"
-                                    title="变速旋转（原来的回弹式旋转）"
-                                    aria-label="变速旋转"
-                                    @click="setFabAnim('spin')"
-                                ><i class="fa-solid fa-arrows-rotate"></i></button>
-                                <button
-                                    type="button"
-                                    class="seg-ico-toggle"
-                                    :class="{ 'seg-ico-toggle-on': appearance.fabAnim === 'spin-fix' }"
-                                    title="匀速旋转"
-                                    aria-label="匀速旋转"
-                                    @click="setFabAnim('spin-fix')"
-                                ><i class="fa-solid fa-rotate"></i></button>
-                                <button
-                                    type="button"
-                                    class="seg-ico-toggle"
-                                    :class="{ 'seg-ico-toggle-on': appearance.fabAnim === 'none' }"
-                                    title="不旋转"
-                                    aria-label="不旋转"
-                                    @click="setFabAnim('none')"
-                                ><i class="fa-solid fa-ban"></i></button>
-                                <button
-                                    type="button"
-                                    class="seg-ico-toggle"
-                                    :class="{ 'seg-ico-toggle-on': appearance.fabAnim === 'pulse' }"
-                                    title="弹性缩放（心跳）"
-                                    aria-label="弹性缩放"
-                                    @click="setFabAnim('pulse')"
-                                ><i class="fa-solid fa-heart-pulse"></i></button>
-                                <button
-                                    type="button"
-                                    class="seg-ico-toggle"
-                                    :class="{ 'seg-ico-toggle-on': appearance.fabAnim === 'breath' }"
-                                    title="呼吸光（阴影缩放）"
-                                    aria-label="呼吸光"
-                                    @click="setFabAnim('breath')"
-                                ><i class="fa-solid fa-fire"></i></button>
-                                <button
-                                    type="button"
-                                    class="seg-btn seg-btn-sm"
-                                    :class="{ 'seg-ico-toggle-on': previewingFab }"
-                                    title="模拟生成中的动画"
-                                    aria-label="模拟生成中动画"
-                                    @click="togglePreviewFab"
-                                >播放</button>
-                            </div>
-                        </template>
-                    </PaletteEditor>
-                </div>
             </div>
         </div>
         <div v-else class="seg-folder-list">
@@ -1056,7 +1066,6 @@ import {
     type CustomApiProfile,
     type CustomGraphic,
     type FabAnimStyle,
-    type FabIconStyle,
     type GenerateConfig,
     type SegSettings,
 } from '../config';
@@ -1488,7 +1497,7 @@ function togglePreviewFab(): void {
     window.dispatchEvent(new CustomEvent('seg:preview-fab', { detail: previewingFab.value }));
 }
 
-function setFabIcon(icon: FabIconStyle): void {
+function setFabIcon(icon: string): void {
     if (appearance.value.fabIcon === icon) {
         return;
     }
@@ -1496,52 +1505,51 @@ function setFabIcon(icon: FabIconStyle): void {
     notifyChange();
 }
 
-/** 切换楼层数显示/隐藏（隐藏只改显示，数值仍保留）。 */
-function toggleFabHideFloor(): void {
-    appearance.value.fabHideFloor = !appearance.value.fabHideFloor;
+/** 切换某个图标的楼层数显示/隐藏（隐藏只改显示，数值仍保留）。 */
+function toggleGfxHideFloor(g: CustomGraphic): void {
+    g.fabHideFloor = !g.fabHideFloor;
     notifyChange();
 }
 
-/** 楼层数位置偏移输入（x 横向 / y 纵向），夹在可调范围内。 */
-function onFabFloorInput(axis: 'x' | 'y', e: Event): void {
+/** 某个图标的楼层数偏移输入（x 横向 / y 纵向），夹在可调范围内。 */
+function onGfxFloorInput(g: CustomGraphic, axis: 'x' | 'y', e: Event): void {
     const n = Math.floor(Number((e.target as HTMLInputElement).value));
     if (!Number.isFinite(n)) {
         return;
     }
     const clamped = Math.min(FAB_FLOOR_OFF_MAX, Math.max(FAB_FLOOR_OFF_MIN, n));
     if (axis === 'x') {
-        appearance.value.fabFloorX = clamped;
+        g.fabFloorX = clamped;
     } else {
-        appearance.value.fabFloorY = clamped;
+        g.fabFloorY = clamped;
     }
     notifyChange();
 }
 
-/** 楼层数位置复原到居中（0,0）。 */
-function resetFabFloorPos(): void {
-    if (appearance.value.fabFloorX === 0 && appearance.value.fabFloorY === 0) {
+/** 某个图标的楼层数位置复原到居中（0,0）。 */
+function resetGfxFloorPos(g: CustomGraphic): void {
+    if (g.fabFloorX === 0 && g.fabFloorY === 0) {
         return;
     }
-    appearance.value.fabFloorX = 0;
-    appearance.value.fabFloorY = 0;
+    g.fabFloorX = 0;
+    g.fabFloorY = 0;
     notifyChange();
 }
 
-/** 设置生成动画样式（4 选 1）。 */
-function setFabAnim(anim: FabAnimStyle): void {
-    if (appearance.value.fabAnim === anim) {
+/** 设置某个图标的生成动画样式。 */
+function setGfxAnim(g: CustomGraphic, anim: FabAnimStyle): void {
+    if (g.fabAnim === anim) {
         return;
     }
-    appearance.value.fabAnim = anim;
+    g.fabAnim = anim;
     notifyChange();
 }
 
 // ─────────────────── 自定义图形（悬浮球） ───────────────────
 
-/** 当前图标是不是指向这条自定义图形。 */
-function isCustomIconSelected(id: string): boolean {
-    const icon = appearance.value.fabIcon;
-    return typeof icon === 'object' && icon !== null && icon.custom === id;
+/** 当前图标是不是这条图形。 */
+function isActiveIcon(id: string): boolean {
+    return appearance.value.fabIcon === id;
 }
 
 /** 自定义图形折叠块的展开状态（本地、不持久化，默认全收起）。 */
@@ -1562,23 +1570,23 @@ function addCustomGraphic(): void {
     const g = createCustomGraphic();
     props.settings.customGraphics.push(g);
     gfxOpenIds.value = [...gfxOpenIds.value, g.id];
-    appearance.value.fabIcon = { custom: g.id };
+    appearance.value.fabIcon = g.id;
     notifyChange();
 }
 
-/** 删除一条自定义图形；若它是当前图标则回落到几何体。 */
+/** 删除一条自定义图形；若它是当前图标则回落到列表首条。 */
 function removeCustomGraphic(id: string): void {
     const idx = props.settings.customGraphics.findIndex((g) => g.id === id);
     if (idx < 0) {
         return;
     }
-    if (!window.confirm('确定删除这个自定义图形吗？')) {
+    if (!window.confirm('确定删除这个图标吗？')) {
         return;
     }
     props.settings.customGraphics.splice(idx, 1);
     gfxOpenIds.value = gfxOpenIds.value.filter((item) => item !== id);
-    if (isCustomIconSelected(id)) {
-        appearance.value.fabIcon = 'geometry';
+    if (isActiveIcon(id)) {
+        appearance.value.fabIcon = props.settings.customGraphics[0]?.id ?? '';
     }
     notifyChange();
 }
@@ -1599,6 +1607,11 @@ function onGfxSvgInput(g: CustomGraphic, e: Event): void {
         return;
     }
     g.source.svg = String((e.target as HTMLTextAreaElement | null)?.value ?? '');
+    notifyChange();
+}
+
+function onGfxAnimCssInput(g: CustomGraphic, e: Event): void {
+    g.fabAnimCss = String((e.target as HTMLTextAreaElement | null)?.value ?? '');
     notifyChange();
 }
 

@@ -41,9 +41,6 @@
             ><i class="fa-solid fa-plus"></i></button>
         </div>
 
-        <!-- 中间插槽：给设置页把「球图标 / 光效 / 预览」行插在配色组条与三色选行之间 -->
-        <slot name="mid"></slot>
-
         <!-- 颜色编辑：球三色（文字 / 球起色 / 球终色，点色块开 / 关拾色器） -->
         <div v-for="(row, rowIdx) in colorRows" :key="row.key" class="seg-line seg-color-line">
             <span class="seg-line-label seg-line-label-wide">{{ row.label }}</span>
@@ -91,6 +88,47 @@
                 <span>跟随酒馆</span>
             </label>
         </div>
+
+        <!-- 阴影位置/模糊：和阴影色一起组成 drop-shadow(x y blur 阴影色) -->
+        <div class="seg-line seg-glow-pos-line">
+            <span class="seg-line-label seg-line-label-wide">阴影</span>
+            <input
+                class="seg-line-num seg-fab-size-num"
+                type="number"
+                :min="FAB_GLOW_OFF_MIN"
+                :max="FAB_GLOW_OFF_MAX"
+                step="1"
+                :value="appearance.fabGlowX"
+                aria-label="阴影横向偏移"
+                title="阴影横向偏移（px，往右为正）"
+                @input="onGlowNumInput('fabGlowX', $event)"
+            />
+            <span class="seg-line-unit">x</span>
+            <input
+                class="seg-line-num seg-fab-size-num"
+                type="number"
+                :min="FAB_GLOW_OFF_MIN"
+                :max="FAB_GLOW_OFF_MAX"
+                step="1"
+                :value="appearance.fabGlowY"
+                aria-label="阴影纵向偏移"
+                title="阴影纵向偏移（px，往下为正）"
+                @input="onGlowNumInput('fabGlowY', $event)"
+            />
+            <span class="seg-line-unit">y</span>
+            <input
+                class="seg-line-num seg-fab-size-num"
+                type="number"
+                :min="FAB_GLOW_BLUR_MIN"
+                :max="FAB_GLOW_BLUR_MAX"
+                step="1"
+                :value="appearance.fabGlowBlur"
+                aria-label="阴影模糊半径"
+                title="阴影模糊半径（px）"
+                @input="onGlowNumInput('fabGlowBlur', $event)"
+            />
+            <span class="seg-line-unit">模糊</span>
+        </div>
     </div>
 </template>
 
@@ -99,14 +137,21 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
     createPalette,
+    DEFAULT_FAB_GLOW_BLUR,
+    FAB_GLOW_BLUR_MAX,
+    FAB_GLOW_BLUR_MIN,
+    FAB_GLOW_OFF_MAX,
+    FAB_GLOW_OFF_MIN,
     FOLLOW_APPEARANCE_COLORS,
     type AppearanceColors,
     type AppearanceSettings,
     type ColorPalette,
+    type FabGlowShadow,
 } from '../config';
 import type { PaletteState } from '../core/palette-store';
 
 type ColorKey = keyof AppearanceColors;
+type GlowKey = keyof FabGlowShadow;
 
 const props = defineProps<{
     appearance: AppearanceSettings;
@@ -245,13 +290,9 @@ watch(
     { immediate: true, deep: true },
 );
 
-/** 球图标 / 动画 / 楼层数显隐在设置页其它行改了：若当前在某个配色组里，把这些改动也写回该组。 */
+/** 球图标在设置页其它行改了：若当前在某个配色组里，把图标选择也写回该组。 */
 watch(
-    () => [
-        props.appearance.fabIcon,
-        props.appearance.fabAnim,
-        props.appearance.fabHideFloor,
-    ],
+    () => props.appearance.fabIcon,
     () => writeBackActive(),
 );
 
@@ -273,9 +314,10 @@ function writeBackActive(): void {
             fabFrom: app.fabFrom,
             fabTo: app.fabTo,
             fabGlowColor: app.fabGlowColor,
+            fabGlowX: app.fabGlowX,
+            fabGlowY: app.fabGlowY,
+            fabGlowBlur: app.fabGlowBlur,
             fabIcon: app.fabIcon,
-            fabAnim: app.fabAnim,
-            fabHideFloor: app.fabHideFloor,
         }
         : p));
     emitPalettes(next, id);
@@ -287,6 +329,32 @@ function commitColor(key: ColorKey, value: string): void {
     props.appearance[key] = value;
     writeBackActive();
     emit('change');
+}
+
+const glowRange: Record<GlowKey, { min: number; max: number }> = {
+    fabGlowX: { min: FAB_GLOW_OFF_MIN, max: FAB_GLOW_OFF_MAX },
+    fabGlowY: { min: FAB_GLOW_OFF_MIN, max: FAB_GLOW_OFF_MAX },
+    fabGlowBlur: { min: FAB_GLOW_BLUR_MIN, max: FAB_GLOW_BLUR_MAX },
+};
+
+/** 阴影参数改动落盘：夹在可调范围内并同步当前配色组。 */
+function onGlowNumInput(key: GlowKey, e: Event): void {
+    const n = Math.floor(Number((e.target as HTMLInputElement).value));
+    if (!Number.isFinite(n)) {
+        return;
+    }
+    const { min, max } = glowRange[key];
+    props.appearance[key] = Math.min(max, Math.max(min, n));
+    writeBackActive();
+    emit('change');
+}
+
+/** 阴影参数回到默认（0 / 0 / 10）。 */
+function resetGlowShadow(): void {
+    const app = props.appearance;
+    app.fabGlowX = 0;
+    app.fabGlowY = 0;
+    app.fabGlowBlur = DEFAULT_FAB_GLOW_BLUR;
 }
 
 function onColorInput(key: ColorKey, e: Event): void {
@@ -367,6 +435,7 @@ function useTheme(): void {
     app.fabFrom = FOLLOW_APPEARANCE_COLORS.fabFrom;
     app.fabTo = FOLLOW_APPEARANCE_COLORS.fabTo;
     app.fabGlowColor = FOLLOW_APPEARANCE_COLORS.fabGlowColor;
+    resetGlowShadow();
     paletteDraft.fabText = theme.fabText;
     paletteDraft.fabFrom = theme.fabFrom;
     paletteDraft.fabTo = theme.fabTo;
@@ -390,7 +459,7 @@ function onFollowColorChange(key: ColorKey, e: Event): void {
     emit('change');
 }
 
-/** 选中一个配色组：把它的球四色（逐色判断是否跟随）+ 图标 + 动画 + 楼层数显隐铺进生效值与编辑区。 */
+/** 选中一个配色组：把它的球四色（逐色判断是否跟随）+ 图标铺进生效值与编辑区。 */
 function usePalette(pal: ColorPalette): void {
     const app = props.appearance;
     const theme = readThemeColors();
@@ -410,9 +479,10 @@ function usePalette(pal: ColorPalette): void {
             paletteDraft[key] = theme[key];
         }
     }
+    app.fabGlowX = pal.fabGlowX;
+    app.fabGlowY = pal.fabGlowY;
+    app.fabGlowBlur = pal.fabGlowBlur;
     app.fabIcon = pal.fabIcon;
-    app.fabAnim = pal.fabAnim;
-    app.fabHideFloor = pal.fabHideFloor;
     emitPalettes(palettes.value, pal.id);
     emit('change');
 }
@@ -422,7 +492,7 @@ function swatchStyle(pal: ColorPalette): Record<string, string> {
     return { background: `linear-gradient(135deg, ${pal.fabFrom} 0%, ${pal.fabTo} 100%)` };
 }
 
-/** 把当前外观（除尺寸、楼层数偏移外的全部）存成一组新配色；跟随中的颜色保留跟随。 */
+/** 把当前四色 + 图标存成一组新配色；跟随中的颜色保留跟随。 */
 function saveAsNew(): void {
     const app = props.appearance;
     const created = createPalette({
@@ -430,9 +500,10 @@ function saveAsNew(): void {
         fabFrom: app.fabFrom || paletteDraft.fabFrom,
         fabTo: app.fabTo || paletteDraft.fabTo,
         fabGlowColor: app.fabGlowColor || paletteDraft.fabGlowColor,
+        fabGlowX: app.fabGlowX,
+        fabGlowY: app.fabGlowY,
+        fabGlowBlur: app.fabGlowBlur,
         fabIcon: app.fabIcon,
-        fabAnim: app.fabAnim,
-        fabHideFloor: app.fabHideFloor,
     });
     emitPalettes([...palettes.value, created], created.id);
     emit('change');
@@ -445,6 +516,9 @@ function saveAsNew(): void {
  * 分两次 emit 会让后一次的旧列表把刚删掉的组又写回去。
  */
 function removePalette(id: string): void {
+    if (!window.confirm('确定删除这套配色组吗？')) {
+        return;
+    }
     const next = palettes.value.filter((p) => p.id !== id);
     if (activeId.value !== id) {
         emitPalettes(next, activeId.value);
@@ -456,6 +530,7 @@ function removePalette(id: string): void {
     app.fabFrom = FOLLOW_APPEARANCE_COLORS.fabFrom;
     app.fabTo = FOLLOW_APPEARANCE_COLORS.fabTo;
     app.fabGlowColor = FOLLOW_APPEARANCE_COLORS.fabGlowColor;
+    resetGlowShadow();
     paletteDraft.fabText = theme.fabText;
     paletteDraft.fabFrom = theme.fabFrom;
     paletteDraft.fabTo = theme.fabTo;
